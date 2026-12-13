@@ -375,7 +375,14 @@ KDE_EOF
     if [ ! -x /bin/bash ] && [ ! -x /usr/bin/bash ]; then
       FLUX_SU_SHELL=/bin/sh
     fi
-    su -s "$FLUX_SU_SHELL" - flux -c "
+    FLUX_RUN_AS_FLUX() {
+      if command -v setpriv >/dev/null 2>&1; then
+        setpriv --reuid="$(id -u flux)" --regid="$(id -g flux)" --init-groups "$FLUX_SU_SHELL" -c "$1"
+      else
+        su -s "$FLUX_SU_SHELL" - flux -c "$1"
+      fi
+    }
+    FLUX_RUN_AS_FLUX "
       unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID DBUS_SESSION_BUS_WINDOWID
       export DISPLAY=:0
       export PULSE_SERVER=tcp:127.0.0.1
