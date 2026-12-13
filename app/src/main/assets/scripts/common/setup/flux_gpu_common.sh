@@ -160,11 +160,23 @@ flux_gpu_apply_runtime() {
         export MESA_GLES_VERSION_OVERRIDE=3.2
         export MESA_NO_ERROR=1
     elif [ "$MODE" = panvk ]; then
-        # PanVK (mali_kbase) Vulkan ICD + zink GL. Software WSI as with Turnip.
-        export MESA_LOADER_DRIVER_OVERRIDE=zink
-        export GALLIUM_DRIVER=zink
-        export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/panfrost_icd.aarch64.json
-        export MESA_VK_WSI_DEBUG=sw
+        # G99 / Mali-G57 JM uses Bionic FourFectVK on host Zink-VirGL bridge when socket exists;
+        # v10+ CSF glibc ICD uses direct zink in guest when panfrost_icd exists.
+        _sock="${VTEST_SOCKET_NAME:-/tmp/.virgl_test}"
+        if [ -r /usr/share/vulkan/icd.d/panfrost_icd.aarch64.json ] && [ -r /usr/local/lib64/libvulkan_panfrost.so ]; then
+            export MESA_LOADER_DRIVER_OVERRIDE=zink
+            export GALLIUM_DRIVER=zink
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/panfrost_icd.aarch64.json
+            export MESA_VK_WSI_DEBUG=sw
+        elif [ -S "$_sock" ]; then
+            export GALLIUM_DRIVER=virpipe
+            export MESA_GL_VERSION_OVERRIDE=4.3COMPAT
+            export MESA_GLES_VERSION_OVERRIDE=3.2
+            export MESA_NO_ERROR=1
+        else
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+        fi
     elif [ "$MODE" = virgl ]; then
         _sock="${VTEST_SOCKET_NAME:-/tmp/.virgl_test}"
         if [ -S "$_sock" ]; then
@@ -229,11 +241,23 @@ flux_gpu_apply_runtime() {
         export MESA_GLES_VERSION_OVERRIDE=3.2
         export MESA_NO_ERROR=1
     elif [ "$MODE" = panvk ]; then
-        # PanVK (mali_kbase) Vulkan ICD + zink GL. Software WSI as with Turnip.
-        export MESA_LOADER_DRIVER_OVERRIDE=zink
-        export GALLIUM_DRIVER=zink
-        export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/panfrost_icd.aarch64.json
-        export MESA_VK_WSI_DEBUG=sw
+        # G99 / Mali-G57 JM uses Bionic FourFectVK on host Zink-VirGL bridge when socket exists;
+        # v10+ CSF glibc ICD uses direct zink in guest when panfrost_icd exists.
+        _sock="${VTEST_SOCKET_NAME:-/tmp/.virgl_test}"
+        if [ -r /usr/share/vulkan/icd.d/panfrost_icd.aarch64.json ] && [ -r /usr/local/lib64/libvulkan_panfrost.so ]; then
+            export MESA_LOADER_DRIVER_OVERRIDE=zink
+            export GALLIUM_DRIVER=zink
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/panfrost_icd.aarch64.json
+            export MESA_VK_WSI_DEBUG=sw
+        elif [ -S "$_sock" ]; then
+            export GALLIUM_DRIVER=virpipe
+            export MESA_GL_VERSION_OVERRIDE=4.3COMPAT
+            export MESA_GLES_VERSION_OVERRIDE=3.2
+            export MESA_NO_ERROR=1
+        else
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+        fi
     elif [ "$MODE" = virgl ]; then
         _sock="${VTEST_SOCKET_NAME:-/tmp/.virgl_test}"
         if [ -S "$_sock" ]; then

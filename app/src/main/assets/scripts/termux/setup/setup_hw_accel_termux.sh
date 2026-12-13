@@ -90,6 +90,11 @@ detect_gpu_backend() {
         return
     fi
 
+    # MediaTek Mali (Helio G99 / Mali-G57 JM -> FourFectVK PanVK + Zink)
+    if [ -e /dev/mali0 ] && getprop ro.board.platform 2>/dev/null | grep -qiE "mt67|mt68|mt69"; then
+        echo "panvk"
+        return
+    fi
     # Default: VirGL (works on all GPUs)
     echo "virgl"
 }
@@ -185,9 +190,28 @@ case "$GPU_BACKEND" in
         ZINK_DESCRIPTORS=lazy \
         virgl_test_server --use-egl-surfaceless --use-gles &
         ;;
+    panvk)
+        echo "FluxLinux: Starting VirGL server (FourFectVK Mali-G57 PanVK + Zink mode)..."
+        PANVK_DIR="$PREFIX/opt/panvk-g99-jm"
+        if [ -f "$PANVK_DIR/panfrost_icd.aarch64.json" ] && command -v virgl_test_server >/dev/null 2>&1; then
+            LD_LIBRARY_PATH="$PANVK_DIR:$PREFIX/lib" \
+            VK_ICD_FILENAMES="$PANVK_DIR/panfrost_icd.aarch64.json" \
+            GALLIUM_DRIVER=zink \
+            MESA_LOADER_DRIVER_OVERRIDE=zink \
+            ZINK_DESCRIPTORS=lazy \
+            PANVK_UBO_PUSH=32 \
+            MESA_VK_WSI_DEBUG=sw \
+            MESA_NO_ERROR=1 \
+            MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
+            MESA_GLES_VERSION_OVERRIDE=3.2 \
+            virgl_test_server --use-egl-surfaceless --use-gles --socket-path "$PREFIX/tmp/.virgl_test" &
+        else
+            virgl_test_server_android --socket-path "$PREFIX/tmp/.virgl_test" &
+        fi
+        ;;
     virgl)
         echo "FluxLinux: Starting VirGL server (VirGL mode)..."
-        virgl_test_server_android &
+        virgl_test_server_android --socket-path "$PREFIX/tmp/.virgl_test" &
         ;;
     software)
         echo "FluxLinux: Software rendering mode (no virgl server)..."

@@ -79,8 +79,8 @@ object PanvkInstaller {
         if (!MEDIATEK.containsMatchIn(signals.lowercase())) return Elig.NotApplicable
         if (!hasMali) return Elig.Skip("No /dev/mali0 — PanVK needs the Mali kbase driver")
         val arch = maliArch(info) ?: if (csf) 10 else 9
-        return if (arch >= 10) Elig.Ok(arch)
-        else Elig.Skip("Mali ${info?.trim()?.ifEmpty { null } ?: "GPU"} is pre-Valhall-v10 — PanVK needs v10+ (G310/G510/G610/G710 or newer)")
+        return if (arch >= 9) Elig.Ok(arch)
+        else Elig.Skip("Mali ${info?.trim()?.ifEmpty { null } ?: "GPU"} is pre-Valhall-v10 — PanVK needs v9+ (G57 JM or v10+ CSF) (G310/G510/G610/G710 or newer)")
     }
 
     fun current(signals: String): Elig {

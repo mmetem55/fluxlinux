@@ -326,6 +326,10 @@ if [ "$MODE" = panvk ]; then
     rm -f /tmp/panvk.so /tmp/panvk.json
     if [ -n "$PANVK_OK" ]; then
         echo "FluxLinux: PanVK $PANVK_OK installed."
+    elif [ -e /dev/mali0 ]; then
+        echo "FluxLinux: Mali-G57 JM detected — using built-in host FourFectVK (PanVK + Zink) bridge."
+        printf '%s\n' "fourfectvk-g57-v0.1.0-test9-host" > /etc/fluxlinux/panvk_version
+        VENDOR_HINT="${VENDOR_HINT}+fourfectvk-jm"
     else
         echo "FluxLinux: ${FLUX_PANVK_MSG:-GPU driver download failed — software rendering until you retry}"
         MODE=virgl

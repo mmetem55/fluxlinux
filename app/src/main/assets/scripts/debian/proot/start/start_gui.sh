@@ -62,9 +62,41 @@ elif command -v start_pulse_host.sh >/dev/null 2>&1; then
   start_pulse_host.sh || true
 fi
 
-# VirGL is optional. Custom package builds currently omit it; XFCE runs
-# with software rendering until a compatible GPU bundle is available.
-if command -v virgl_test_server_android >/dev/null; then
+# Resolve APK early so built-in FourFectVK (PanVK G99 JM) and libXlorie can extract offline
+if [ -z "$TERMUX_X11_APK_PATH" ]; then
+  TERMUX_X11_APK_PATH=$(/system/bin/pm path "$PKG" 2>/dev/null | tr -d '\r' | sed 's/^package://')
+fi
+if [ -z "$TERMUX_X11_APK_PATH" ] || [ ! -f "$TERMUX_X11_APK_PATH" ]; then
+  TERMUX_X11_APK_PATH=$(/system/bin/find /data/app -name "base.apk" -path "*$PKG*" 2>/dev/null | head -1)
+fi
+
+PANVK_OPT_DIR="$TERMUX_PREFIX/opt/panvk-g99-jm"
+if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ ! -f "$PANVK_OPT_DIR/libvulkan_panfrost.so" ]; then
+  echo "FluxLinux: Extracting built-in FourFectVK (Mali-G57 PanVK) driver..."
+  mkdir -p "$PANVK_OPT_DIR"
+  ( cd "$PANVK_OPT_DIR" && \
+    unzip -oj "$TERMUX_X11_APK_PATH" 'assets/gpu/panvk-g99-jm/*' 2>/dev/null && \
+    sed -i "s|/data/data/com.ivarna.fluxlinux/files/usr|$TERMUX_PREFIX|g" panfrost_icd.aarch64.json && \
+    chmod 755 *.so 2>/dev/null ) || true
+fi
+
+if [ -e /dev/mali0 ] && [ -f "$PANVK_OPT_DIR/panfrost_icd.aarch64.json" ] && command -v virgl_test_server >/dev/null 2>&1; then
+  echo "FluxLinux: Starting VirGL server (FourFectVK Mali-G57 PanVK + Zink)..."
+  LD_LIBRARY_PATH="$PANVK_OPT_DIR:$TERMUX_PREFIX/lib" \
+  VK_ICD_FILENAMES="$PANVK_OPT_DIR/panfrost_icd.aarch64.json" \
+  GALLIUM_DRIVER=zink \
+  MESA_LOADER_DRIVER_OVERRIDE=zink \
+  ZINK_DESCRIPTORS=lazy \
+  PANVK_UBO_PUSH=32 \
+  MESA_VK_WSI_DEBUG=sw \
+  MESA_NO_ERROR=1 \
+  MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
+  MESA_GLES_VERSION_OVERRIDE=3.2 \
+  virgl_test_server --use-egl-surfaceless --use-gles --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
+  sleep 2
+  test -S "${TMPDIR}/.virgl_test" && echo "FluxLinux: PanVK+Zink VirGL socket ready" || \
+    echo "FluxLinux: [WARN] PanVK+Zink VirGL socket not found"
+elif command -v virgl_test_server_android >/dev/null; then
   echo "FluxLinux: Starting VirGL server..."
   virgl_test_server_android --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
   sleep 2
@@ -177,7 +209,7 @@ if [ -r "$GUEST_ROOTFS/etc/fluxlinux/gpu_mode" ]; then
 fi
 # sanitize for embedding in guest shell
 case "$GPU_MODE" in
-  turnip|virgl) ;;
+  turnip|panvk|virgl) ;;
   *) GPU_MODE=virgl ;;
 esac
 echo "FluxLinux: Guest GPU mode=$GPU_MODE"
@@ -225,6 +257,13 @@ else
     export XDG_RUNTIME_DIR=/home/flux/.cache/runtime
     mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
     mkdir -p /tmp/.ICE-unix && chmod 1777 /tmp/.ICE-unix
+    if ! command -v pm-is-supported >/dev/null 2>&1; then
+      printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/pm-is-supported && chmod 755 /usr/local/bin/pm-is-supported
+    fi
+    if [ -f /etc/xdg/autostart/xfce-polkit.desktop ]; then
+      mkdir -p /home/flux/.config/autostart
+      printf '[Desktop Entry]\nHidden=true\n' > /home/flux/.config/autostart/xfce-polkit.desktop
+    fi
 
     # Proot runs as the Android app uid; guest UIDs on disk that differ (e.g.
     # flux=10302 while host process is 10301) make mode-700 ~/.config unwritable
@@ -267,7 +306,7 @@ else
       if [ -r /etc/fluxlinux/gpu_mode ]; then
         GPU_MODE=$(tr -d "[:space:]" </etc/fluxlinux/gpu_mode)
       fi
-      case "$GPU_MODE" in turnip|virgl) ;; *) GPU_MODE=virgl ;; esac
+      case "$GPU_MODE" in turnip|panvk|virgl) ;; *) GPU_MODE=virgl ;; esac
       unset GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE VK_ICD_FILENAMES
       unset LIBGL_ALWAYS_SOFTWARE TU_DEBUG MESA_VK_WSI_DEBUG
       case "$GPU_MODE" in
