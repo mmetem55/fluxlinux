@@ -71,7 +71,7 @@ if [ -z "$TERMUX_X11_APK_PATH" ] || [ ! -f "$TERMUX_X11_APK_PATH" ]; then
 fi
 
 PANVK_OPT_DIR="$TERMUX_PREFIX/opt/panvk-g99-jm"
-if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ ! -x "$PANVK_OPT_DIR/virgl_test_server" ]; then
+if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ "$(cat "$PANVK_OPT_DIR/.apk_id" 2>/dev/null)" != "$TERMUX_X11_APK_PATH" ]; then
   echo "FluxLinux: Extracting built-in FourFectVK (Mali-G57 PanVK + Zink) stack..."
   mkdir -p "$PANVK_OPT_DIR"
   ( cd "$PANVK_OPT_DIR" && \
@@ -81,11 +81,14 @@ if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ ! -x "$PANVK_OPT_DIR/
     ln -sf libEGL.so.1.1.0 libEGL.so.1 && ln -sf libEGL.so.1 libEGL.so && \
     ln -sf libGLESv2.so.2.1.0 libGLESv2.so.2 && ln -sf libGLESv2.so.2 libGLESv2.so && \
     ln -sf libvulkan.so.1.4.371 libvulkan.so.1 && ln -sf libvulkan.so.1 libvulkan.so && \
-    chmod 755 virgl_test_server *.so* 2>/dev/null ) || true
+    chmod 755 virgl_test_server *.so* 2>/dev/null && \
+    printf "%s" "$TERMUX_X11_APK_PATH" > .apk_id ) || true
 fi
 
 if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANVK_OPT_DIR/panfrost_icd.aarch64.json" ]; then
   echo "FluxLinux: Starting VirGL server (FourFectVK Mali-G57 PanVK + Zink)..."
+  mkdir -p "$TERMUX_PREFIX/tmp"
+  rm -f "$TERMUX_PREFIX/tmp/v" "${TMPDIR}/.virgl_test"
   LD_LIBRARY_PATH="$PANVK_OPT_DIR:$TERMUX_PREFIX/lib" \
   LIBGL_DRIVERS_PATH="$PANVK_OPT_DIR" \
   __EGL_VENDOR_LIBRARY_FILENAMES="$PANVK_OPT_DIR/50_mesa.json" \
@@ -98,8 +101,6 @@ if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANV
   MESA_NO_ERROR=1 \
   MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
   MESA_GLES_VERSION_OVERRIDE=3.2 \
-  mkdir -p "$TERMUX_PREFIX/tmp"
-  rm -f "$TERMUX_PREFIX/tmp/v" "${TMPDIR}/.virgl_test"
   "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles >"$TERMUX_PREFIX/tmp/virgl.log" 2>&1 &
   sleep 2
   if [ -S "$TERMUX_PREFIX/tmp/v" ]; then
