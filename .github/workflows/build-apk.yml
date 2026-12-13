@@ -12,6 +12,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Init termux-x11 C++ submodules
+        run: |
+          git submodule sync --recursive
+          git submodule update --init --depth 1 termux-x11/src/main/cpp
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
