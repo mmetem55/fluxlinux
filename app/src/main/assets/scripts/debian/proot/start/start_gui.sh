@@ -102,7 +102,7 @@ if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANV
   MESA_NO_ERROR=1 \
   MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
   MESA_GLES_VERSION_OVERRIDE=3.2 \
-  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles >"$TERMUX_PREFIX/tmp/virgl.log" 2>&1 &
+  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --multi-clients --use-egl-surfaceless --use-gles >"$TERMUX_PREFIX/tmp/virgl.log" 2>&1 &
   sleep 2
   if [ -S "$TERMUX_PREFIX/tmp/v" ]; then
     ln -sf "$TERMUX_PREFIX/tmp/v" "${TMPDIR}/.virgl_test" 2>/dev/null || true
