@@ -98,10 +98,17 @@ if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANV
   MESA_NO_ERROR=1 \
   MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
   MESA_GLES_VERSION_OVERRIDE=3.2 \
-  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles >/dev/null 2>&1 &
+  mkdir -p "$TERMUX_PREFIX/tmp"
+  rm -f "$TERMUX_PREFIX/tmp/v" "${TMPDIR}/.virgl_test"
+  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles >"$TERMUX_PREFIX/tmp/virgl.log" 2>&1 &
   sleep 2
-  test -S "${TMPDIR}/.virgl_test" && echo "FluxLinux: PanVK+Zink VirGL socket ready" || \
+  if [ -S "$TERMUX_PREFIX/tmp/v" ]; then
+    ln -sf "$TERMUX_PREFIX/tmp/v" "${TMPDIR}/.virgl_test" 2>/dev/null || true
+    echo "FluxLinux: PanVK+Zink VirGL socket ready ($TERMUX_PREFIX/tmp/v)"
+  else
     echo "FluxLinux: [WARN] PanVK+Zink VirGL socket not found"
+    cat "$TERMUX_PREFIX/tmp/virgl.log" 2>/dev/null || true
+  fi
 elif command -v virgl_test_server_android >/dev/null; then
   echo "FluxLinux: Starting VirGL server..."
   virgl_test_server_android >/dev/null 2>&1 &
