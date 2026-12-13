@@ -98,13 +98,13 @@ if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANV
   MESA_NO_ERROR=1 \
   MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
   MESA_GLES_VERSION_OVERRIDE=3.2 \
-  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
+  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles >/dev/null 2>&1 &
   sleep 2
   test -S "${TMPDIR}/.virgl_test" && echo "FluxLinux: PanVK+Zink VirGL socket ready" || \
     echo "FluxLinux: [WARN] PanVK+Zink VirGL socket not found"
 elif command -v virgl_test_server_android >/dev/null; then
   echo "FluxLinux: Starting VirGL server..."
-  virgl_test_server_android --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
+  virgl_test_server_android >/dev/null 2>&1 &
   sleep 2
   test -S "${TMPDIR}/.virgl_test" && echo "FluxLinux: VirGL socket ready" || \
     echo "FluxLinux: [WARN] VirGL socket not found"
@@ -244,7 +244,7 @@ else
     export TMPDIR=/tmp
     export DISPLAY=:0
     export PULSE_SERVER=tcp:127.0.0.1
-    export VTEST_SOCKET_NAME=/tmp/.virgl_test
+    export VTEST_SOCKET_NAME=/tmp/v
     # Alpine glycin SVG loaders use bwrap — fails under proot and aborts GTK.
     export GLYCIN_DISABLE_SANDBOX=1
     # Fedora 43 / TW are glycin-only; no-glycin then cannot load PNG/SVG.
@@ -332,7 +332,7 @@ PK_EOF
           export MESA_GLES_VERSION_OVERRIDE=3.2
           ;;
         virgl)
-          if [ -S /tmp/.virgl_test ]; then
+          if [ -S /tmp/v ]; then
             export GALLIUM_DRIVER=virpipe
           else
             export LIBGL_ALWAYS_SOFTWARE=1
@@ -447,7 +447,7 @@ KDE_EOF
       export XDG_RUNTIME_DIR=/home/flux/.cache/runtime
       mkdir -p /home/flux/.config /home/flux/.cache /home/flux/.local/share
       mkdir -p \"\$XDG_RUNTIME_DIR\" && chmod 700 \"\$XDG_RUNTIME_DIR\"
-      export VTEST_SOCKET_NAME=/tmp/.virgl_test
+      export VTEST_SOCKET_NAME=/tmp/v
       export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
       if ls /usr/lib64/gdk-pixbuf-2.0/*/loaders/*png* /usr/lib/gdk-pixbuf-2.0/*/loaders/*png* >/dev/null 2>&1; then
         export GDK_DEBUG=no-glycin
@@ -465,7 +465,7 @@ KDE_EOF
           export MESA_VK_WSI_DEBUG=sw
           export MESA_GL_VERSION_OVERRIDE=4.6
           export MESA_GLES_VERSION_OVERRIDE=3.2
-        elif [ \"\$GPU_MODE\" = virgl ] && [ -S /tmp/.virgl_test ]; then
+        elif [ \"\$GPU_MODE\" = virgl ] && [ -S /tmp/v ]; then
           export GALLIUM_DRIVER=virpipe
         else
           export LIBGL_ALWAYS_SOFTWARE=1

@@ -206,14 +206,14 @@ case "$GPU_BACKEND" in
             MESA_GLES_VERSION_OVERRIDE=3.2 \
             LIBGL_DRIVERS_PATH="$PANVK_DIR" \
             __EGL_VENDOR_LIBRARY_FILENAMES="$PANVK_DIR/50_mesa.json" \
-            "$PANVK_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles --socket-path "$PREFIX/tmp/.virgl_test" &
+            "$PANVK_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles &
         else
-            virgl_test_server_android --socket-path "$PREFIX/tmp/.virgl_test" &
+            virgl_test_server_android &
         fi
         ;;
     virgl)
         echo "FluxLinux: Starting VirGL server (VirGL mode)..."
-        virgl_test_server_android --socket-path "$PREFIX/tmp/.virgl_test" &
+        virgl_test_server_android &
         ;;
     software)
         echo "FluxLinux: Software rendering mode (no virgl server)..."
