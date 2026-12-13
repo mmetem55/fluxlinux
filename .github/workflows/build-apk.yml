@@ -1,0 +1,41 @@
+name: Build FluxLinux APK
+
+on:
+  push:
+    branches: [ main, "fix/**" ]
+  workflow_dispatch:
+
+jobs:
+  build-ivarna:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch host bootstrap tarball
+        run: |
+          mkdir -p native/bootstrap/com.ivarna.fluxlinux
+          curl -fL "https://github.com/zenithblue-oss/fluxlinux/releases/download/rootfs/bootstrap_com.ivarna.fluxlinux.tar" \
+            -o native/bootstrap/com.ivarna.fluxlinux/bootstrap.tar
+          echo "5b16c6597d38380c0cab9471d3cf69a0c7a23d9a4191125bd9dd6ddc77277f5c  native/bootstrap/com.ivarna.fluxlinux/bootstrap.tar" | sha256sum -c -
+
+      - name: Build Ivarna Release APK (unsigned)
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleIvarnaRelease --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluxlinux-ivarna-release-unsigned
+          path: app/build/outputs/apk/ivarna/release/*.apk
+          if-no-files-found: error

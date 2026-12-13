@@ -126,6 +126,7 @@ fi
 # CmdEntryPoint finds libXlorie.so via ClassLoader resource lookup inside our APK
 LD_LIBRARY_PATH="" LD_PRELOAD="" \
 CLASSPATH="$TERMUX_PREFIX/libexec/termux-x11/loader.apk" \
+TERMUX_X11_LIB_PATH="$(dirname "$TERMUX_X11_APK_PATH")/lib/arm64/libXlorie.so" \
 TERMUX_X11_APK_PATH="$TERMUX_X11_APK_PATH" \
 TERMUX_X11_OVERRIDE_PACKAGE="$PKG" \
 LANG=en_US.UTF-8 \

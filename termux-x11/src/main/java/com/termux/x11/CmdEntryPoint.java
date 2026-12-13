@@ -188,13 +188,33 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
         URL res = loader != null ? loader.getResource(path) : null;
         String libPath = res != null ? res.getFile().replace("file:", "") : null;
         if (libPath == null || libPath.contains("base.apk!")) {
-            // Under targetSdk 36, library loading from apk inside app_process namespace fails.
-            // Fall back to the extracted library directory of the host app package
-            // (embedded X11: the host app is the package that carries libXlorie.so).
-            String pkg = getenv("TERMUX_X11_OVERRIDE_PACKAGE");
-            if (pkg == null)
-                pkg = "com.termux.x11";
-            libPath = "/data/data/" + pkg + "/lib/libXlorie.so";
+            // Under targetSdk 36, loading directly from base.apk! or writable /data/data/ fails (SELinux).
+            // Prefer explicit TERMUX_X11_LIB_PATH or the PackageManager-extracted nativeLibraryDir next to base.apk.
+            String overrideLib = getenv("TERMUX_X11_LIB_PATH");
+            String apkPath = getenv("TERMUX_X11_APK_PATH");
+            String found = null;
+            if (overrideLib != null && new java.io.File(overrideLib).exists()) {
+                found = overrideLib;
+            } else if (apkPath != null) {
+                java.io.File apkDir = new java.io.File(apkPath).getParentFile();
+                if (apkDir != null) {
+                    for (String abiDir : new String[]{"arm64", "arm64-v8a", "arm", "armeabi-v7a", "x86_64", "x86"}) {
+                        java.io.File candidate = new java.io.File(apkDir, "lib/" + abiDir + "/libXlorie.so");
+                        if (candidate.exists()) {
+                            found = candidate.getAbsolutePath();
+                            break;
+                        }
+                    }
+                }
+            }
+            if (found != null) {
+                libPath = found;
+            } else {
+                String pkg = getenv("TERMUX_X11_OVERRIDE_PACKAGE");
+                if (pkg == null)
+                    pkg = "com.termux.x11";
+                libPath = "/data/data/" + pkg + "/lib/libXlorie.so";
+            }
         }
         if (libPath != null) {
             try {
