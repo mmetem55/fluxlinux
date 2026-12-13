@@ -193,7 +193,7 @@ case "$GPU_BACKEND" in
     panvk)
         echo "FluxLinux: Starting VirGL server (FourFectVK Mali-G57 PanVK + Zink mode)..."
         PANVK_DIR="$PREFIX/opt/panvk-g99-jm"
-        if [ -f "$PANVK_DIR/panfrost_icd.aarch64.json" ] && command -v virgl_test_server >/dev/null 2>&1; then
+        if [ -x "$PANVK_DIR/virgl_test_server" ] && [ -f "$PANVK_DIR/panfrost_icd.aarch64.json" ]; then
             LD_LIBRARY_PATH="$PANVK_DIR:$PREFIX/lib" \
             VK_ICD_FILENAMES="$PANVK_DIR/panfrost_icd.aarch64.json" \
             GALLIUM_DRIVER=zink \
@@ -204,7 +204,9 @@ case "$GPU_BACKEND" in
             MESA_NO_ERROR=1 \
             MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
             MESA_GLES_VERSION_OVERRIDE=3.2 \
-            virgl_test_server --use-egl-surfaceless --use-gles --socket-path "$PREFIX/tmp/.virgl_test" &
+            LIBGL_DRIVERS_PATH="$PANVK_DIR" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$PANVK_DIR/50_mesa.json" \
+            "$PANVK_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles --socket-path "$PREFIX/tmp/.virgl_test" &
         else
             virgl_test_server_android --socket-path "$PREFIX/tmp/.virgl_test" &
         fi

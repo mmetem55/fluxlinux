@@ -71,18 +71,24 @@ if [ -z "$TERMUX_X11_APK_PATH" ] || [ ! -f "$TERMUX_X11_APK_PATH" ]; then
 fi
 
 PANVK_OPT_DIR="$TERMUX_PREFIX/opt/panvk-g99-jm"
-if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ ! -f "$PANVK_OPT_DIR/libvulkan_panfrost.so" ]; then
-  echo "FluxLinux: Extracting built-in FourFectVK (Mali-G57 PanVK) driver..."
+if [ -e /dev/mali0 ] && [ -n "$TERMUX_X11_APK_PATH" ] && [ ! -x "$PANVK_OPT_DIR/virgl_test_server" ]; then
+  echo "FluxLinux: Extracting built-in FourFectVK (Mali-G57 PanVK + Zink) stack..."
   mkdir -p "$PANVK_OPT_DIR"
   ( cd "$PANVK_OPT_DIR" && \
     unzip -oj "$TERMUX_X11_APK_PATH" 'assets/gpu/panvk-g99-jm/*' 2>/dev/null && \
-    sed -i "s|/data/data/com.ivarna.fluxlinux/files/usr|$TERMUX_PREFIX|g" panfrost_icd.aarch64.json && \
-    chmod 755 *.so 2>/dev/null ) || true
+    sed -i "s|/data/data/com.ivarna.fluxlinux/files/usr|$TERMUX_PREFIX|g" panfrost_icd.aarch64.json 50_mesa.json && \
+    ln -sf zink_dri.so kms_swrast_dri.so && \
+    ln -sf libEGL.so.1.1.0 libEGL.so.1 && ln -sf libEGL.so.1 libEGL.so && \
+    ln -sf libGLESv2.so.2.1.0 libGLESv2.so.2 && ln -sf libGLESv2.so.2 libGLESv2.so && \
+    ln -sf libvulkan.so.1.4.371 libvulkan.so.1 && ln -sf libvulkan.so.1 libvulkan.so && \
+    chmod 755 virgl_test_server *.so* 2>/dev/null ) || true
 fi
 
-if [ -e /dev/mali0 ] && [ -f "$PANVK_OPT_DIR/panfrost_icd.aarch64.json" ] && command -v virgl_test_server >/dev/null 2>&1; then
+if [ -e /dev/mali0 ] && [ -x "$PANVK_OPT_DIR/virgl_test_server" ] && [ -f "$PANVK_OPT_DIR/panfrost_icd.aarch64.json" ]; then
   echo "FluxLinux: Starting VirGL server (FourFectVK Mali-G57 PanVK + Zink)..."
   LD_LIBRARY_PATH="$PANVK_OPT_DIR:$TERMUX_PREFIX/lib" \
+  LIBGL_DRIVERS_PATH="$PANVK_OPT_DIR" \
+  __EGL_VENDOR_LIBRARY_FILENAMES="$PANVK_OPT_DIR/50_mesa.json" \
   VK_ICD_FILENAMES="$PANVK_OPT_DIR/panfrost_icd.aarch64.json" \
   GALLIUM_DRIVER=zink \
   MESA_LOADER_DRIVER_OVERRIDE=zink \
@@ -92,7 +98,7 @@ if [ -e /dev/mali0 ] && [ -f "$PANVK_OPT_DIR/panfrost_icd.aarch64.json" ] && com
   MESA_NO_ERROR=1 \
   MESA_GL_VERSION_OVERRIDE=4.3COMPAT \
   MESA_GLES_VERSION_OVERRIDE=3.2 \
-  virgl_test_server --use-egl-surfaceless --use-gles --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
+  "$PANVK_OPT_DIR/virgl_test_server" --no-fork --use-egl-surfaceless --use-gles --socket-path "$TERMUX_PREFIX/tmp/.virgl_test" >/dev/null 2>&1 &
   sleep 2
   test -S "${TMPDIR}/.virgl_test" && echo "FluxLinux: PanVK+Zink VirGL socket ready" || \
     echo "FluxLinux: [WARN] PanVK+Zink VirGL socket not found"
@@ -258,11 +264,18 @@ else
     mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
     mkdir -p /tmp/.ICE-unix && chmod 1777 /tmp/.ICE-unix
     if ! command -v pm-is-supported >/dev/null 2>&1; then
-      printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/pm-is-supported && chmod 755 /usr/local/bin/pm-is-supported
+      cat > /usr/local/bin/pm-is-supported << "PM_EOF"
+#!/bin/sh
+exit 1
+PM_EOF
+      chmod 755 /usr/local/bin/pm-is-supported
     fi
     if [ -f /etc/xdg/autostart/xfce-polkit.desktop ]; then
       mkdir -p /home/flux/.config/autostart
-      printf '[Desktop Entry]\nHidden=true\n' > /home/flux/.config/autostart/xfce-polkit.desktop
+      cat > /home/flux/.config/autostart/xfce-polkit.desktop << "PK_EOF"
+[Desktop Entry]
+Hidden=true
+PK_EOF
     fi
 
     # Proot runs as the Android app uid; guest UIDs on disk that differ (e.g.
